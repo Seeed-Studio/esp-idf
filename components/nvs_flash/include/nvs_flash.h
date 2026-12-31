@@ -48,7 +48,7 @@ typedef struct
  * @brief Initialize the default NVS partition.
  *
  * This API initialises the default NVS partition. The default NVS partition
- * is the one that is labeled "nvs" in the partition table.
+ * is the one that is labeled NVS_DEFAULT_PART_NAME in the partition table.
  *
  * When "NVS_ENCRYPTION" is enabled in the menuconfig, this API enables
  * the NVS encryption for the default NVS partition as follows
@@ -67,7 +67,7 @@ typedef struct
  *      - ESP_OK if storage was successfully initialized.
  *      - ESP_ERR_NVS_NO_FREE_PAGES if the NVS storage contains no empty pages
  *        (which may happen if NVS partition was truncated)
- *      - ESP_ERR_NOT_FOUND if no partition with label "nvs" is found in the partition table
+ *      - ESP_ERR_NOT_FOUND if no partition with the label of the default NVS partition is found in the partition table
  *      - ESP_ERR_NO_MEM in case memory could not be allocated for the internal structures
  *      - one of the error codes from the underlying flash storage driver
  *      - error codes from nvs_flash_read_security_cfg API (when "NVS_ENCRYPTION" is enabled).
@@ -137,7 +137,7 @@ esp_err_t nvs_flash_init_partition_bdl(const char* partition_label, esp_blockdev
 /**
  * @brief Deinitialize NVS storage for the default NVS partition
  *
- * Default NVS partition is the partition with "nvs" label in the partition table.
+ * Default NVS partition is the partition with the NVS_DEFAULT_PART_NAME label in the partition table.
  *
  * @note Prefer closing all open handles with nvs_close() before deinitializing.
  *       Any handles still open for this partition are closed and freed here;
@@ -195,15 +195,15 @@ esp_err_t nvs_flash_partition_is_encrypted(const char *part_name, bool *out_encr
 /**
  * @brief Erase the default NVS partition
  *
- * Erases all contents of the default NVS partition (one with label "nvs").
+ * Erases all contents of the default NVS partition (the one with the NVS_DEFAULT_PART_NAME label).
  *
  * @note If the partition is initialized, this function first de-initializes it. Afterwards, the partition has to
  *       be initialized again to be used.
  *
  * @return
  *      - ESP_OK on success
- *      - ESP_ERR_NOT_FOUND if there is no NVS partition labeled "nvs" in the
- *        partition table
+ *      - ESP_ERR_NOT_FOUND if there is no NVS partition with the label of the default
+ *        NVS partition in the partition table
  *      - different error in case de-initialization fails (shouldn't happen)
  */
 esp_err_t nvs_flash_erase(void);
@@ -250,7 +250,7 @@ esp_err_t nvs_flash_erase_partition_ptr(const esp_partition_t *partition);
  * @brief Initialize the default NVS partition.
  *
  * This API initialises the default NVS partition. The default NVS partition
- * is the one that is labeled "nvs" in the partition table.
+ * is the one that is labeled NVS_DEFAULT_PART_NAME in the partition table.
  *
  * @param[in]  cfg Security configuration (keys) to be used for NVS encryption/decryption.
  *                              If cfg is NULL, no encryption is used.
@@ -259,7 +259,7 @@ esp_err_t nvs_flash_erase_partition_ptr(const esp_partition_t *partition);
  *      - ESP_OK if storage has been initialized successfully.
  *      - ESP_ERR_NVS_NO_FREE_PAGES if the NVS storage contains no empty pages
  *        (which may happen if NVS partition was truncated)
- *      - ESP_ERR_NOT_FOUND if no partition with label "nvs" is found in the partition table
+ *      - ESP_ERR_NOT_FOUND if no partition with the label of the default NVS partition is found in the partition table
  *      - ESP_ERR_NO_MEM in case memory could not be allocated for the internal structures
  *      - one of the error codes from the underlying flash storage driver
  */
@@ -327,7 +327,7 @@ esp_err_t nvs_flash_read_security_cfg(const esp_partition_t* partition, nvs_sec_
 /**
  * @brief Registers the given security scheme for NVS encryption
  *        The scheme registered with sec_scheme_id by this API be used as
- *        the default security scheme for the "nvs" partition.
+ *        the default security scheme for the default NVS partition.
  *        Users will have to call this API explicitly in their application.
  *
  * @param[in] scheme_cfg  Pointer to the security scheme configuration structure

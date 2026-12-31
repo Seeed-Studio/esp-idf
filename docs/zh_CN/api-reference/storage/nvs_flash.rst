@@ -13,11 +13,15 @@
 
 NVS 使用分区表中类型为 ``data``、子类型为 ``nvs`` 的分区。该库可以通过以下方式初始化：
 
-- :cpp:func:`nvs_flash_init` 初始化标签为 ``nvs`` 的默认 NVS 分区。
+- :cpp:func:`nvs_flash_init` 初始化默认 NVS 分区，其标签由 :menuitem:`CONFIG_NVS_DEFAULT_PART_NAME` 配置（默认为 ``nvs``）。
 - :cpp:func:`nvs_flash_init_partition` 通过其标签初始化特定的 NVS 分区。
 - :cpp:func:`nvs_flash_init_partition_ptr` 从 ``esp_partition_t`` 指针初始化 NVS 分区。
 
 初始化完成后，应用程序使用 :cpp:func:`nvs_open` （用于默认分区）或 :cpp:func:`nvs_open_from_partition` （用于按标签指定的特定分区）访问 NVS 命名空间。
+
+.. note::
+
+    默认 NVS 分区的标签由 :menuitem:`CONFIG_NVS_DEFAULT_PART_NAME` 选项配置，默认为 ``nvs``。如果配置了其它标签，分区表中必须存在一个类型为 ``data``、子类型为 ``nvs`` 且标签与之匹配的分区，否则操作默认 NVS 分区的 API 将返回 ``ESP_ERR_NOT_FOUND``。显式指定分区标签的 API（如 :cpp:func:`nvs_flash_init_partition` 和 :cpp:func:`nvs_open_from_partition`）不受影响。
 
 .. note::
 

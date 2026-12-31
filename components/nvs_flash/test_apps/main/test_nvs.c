@@ -1015,3 +1015,237 @@ TEST_CASE("test nvs encryption with Flash Encryption-based scheme with v2 apis",
 #endif
 
 #endif
+
+/* Tests for a custom default NVS partition label (CONFIG_NVS_DEFAULT_PART_NAME).
+ *
+ * The tests that need two NVS partitions only run when the application is built with a
+ * non-default default NVS partition label and the partition table provides both the "nvs"
+ * and the "nvs_custom" NVS partitions, see sdkconfig.ci.custom_default_partition and
+ * partitions_custom_nvs.csv. In any other configuration they are ignored.
+ */
+
+#define NVS_CUSTOM_DEFAULT_PART_NAME "nvs_custom"
+#define NVS_LEGACY_DEFAULT_PART_NAME "nvs"
+#define NVS_CUSTOM_DEFAULT_NS        "custom_default_ns"
+
+static bool s_custom_default_partition_available(void)
+{
+    if (strcmp(NVS_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_PART_NAME) != 0) {
+        return false;
+    }
+
+    const esp_partition_t *custom = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NVS_CUSTOM_DEFAULT_PART_NAME);
+    const esp_partition_t *legacy = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NVS_LEGACY_DEFAULT_PART_NAME);
+
+    return custom != NULL && legacy != NULL;
+}
+
+#define TEST_IGNORE_WITHOUT_CUSTOM_DEFAULT_PARTITION() \
+    do { \
+        if (!s_custom_default_partition_available()) { \
+            TEST_IGNORE_MESSAGE("build is not configured with a custom default NVS partition"); \
+        } \
+    } while (0)
+
+/* Deinitialize and erase both NVS partitions used by the tests below */
+static void nvs_reset_custom_default_partitions(void)
+{
+    /* the return code is ignored on purpose, the partitions may not be initialized */
+    nvs_flash_deinit_partition(NVS_LEGACY_DEFAULT_PART_NAME);
+    nvs_flash_deinit_partition(NVS_CUSTOM_DEFAULT_PART_NAME);
+    TEST_ESP_OK(nvs_flash_erase_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+    TEST_ESP_OK(nvs_flash_erase_partition(NVS_CUSTOM_DEFAULT_PART_NAME));
+}
+
+TEST_CASE("default NVS partition APIs use the label configured in Kconfig", "[nvs_custom_default]")
+{
+    /* NVS_DEFAULT_PART_NAME must always expand to the label configured in Kconfig, the
+     * default configuration therefore keeps using the "nvs" partition */
+    TEST_ASSERT_EQUAL_STRING(CONFIG_NVS_DEFAULT_PART_NAME, NVS_DEFAULT_PART_NAME);
+
+    const esp_partition_t *default_part = esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NVS_DEFAULT_PART_NAME);
+    TEST_ASSERT_NOT_NULL(default_part);
+    TEST_ASSERT_EQUAL_STRING(NVS_DEFAULT_PART_NAME, default_part->label);
+
+    nvs_flash_deinit_partition(NVS_DEFAULT_PART_NAME); /* in case a previous test left it initialized */
+
+    TEST_ESP_OK(nvs_flash_init());
+
+    nvs_handle_t handle;
+    TEST_ESP_OK(nvs_open("default_part_ns", NVS_READWRITE, &handle));
+    TEST_ESP_OK(nvs_set_i32(handle, "key", 42));
+    TEST_ESP_OK(nvs_commit(handle));
+    nvs_close(handle);
+
+    /* the entry has to be visible through the API taking the same label explicitly */
+    TEST_ESP_OK(nvs_open_from_partition(NVS_DEFAULT_PART_NAME, "default_part_ns", NVS_READONLY, &handle));
+    int32_t value = 0;
+    TEST_ESP_OK(nvs_get_i32(handle, "key", &value));
+    TEST_ASSERT_EQUAL_INT32(42, value);
+    nvs_close(handle);
+
+    TEST_ESP_OK(nvs_flash_deinit());
+    TEST_ESP_OK(nvs_flash_erase_partition(NVS_DEFAULT_PART_NAME));
+}
+
+TEST_CASE("nvs_flash_init() initializes only the configured default partition", "[nvs_custom_default]")
+{
+    TEST_IGNORE_WITHOUT_CUSTOM_DEFAULT_PARTITION();
+    nvs_reset_custom_default_partitions();
+
+    TEST_ESP_OK(nvs_flash_init());
+
+    nvs_handle_t handle;
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    nvs_close(handle);
+
+    /* the legacy "nvs" partition must not have been initialized */
+    TEST_ESP_ERR(ESP_ERR_NVS_PART_NOT_FOUND,
+                 nvs_open_from_partition(NVS_LEGACY_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+
+    TEST_ESP_OK(nvs_flash_deinit());
+}
+
+TEST_CASE("nvs_open() reads and writes the configured default partition", "[nvs_custom_default]")
+{
+    TEST_IGNORE_WITHOUT_CUSTOM_DEFAULT_PARTITION();
+    nvs_reset_custom_default_partitions();
+
+    TEST_ESP_OK(nvs_flash_init());
+
+    nvs_handle_t handle;
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    TEST_ESP_OK(nvs_set_i32(handle, "val", 200));
+    TEST_ESP_OK(nvs_commit(handle));
+    nvs_close(handle);
+
+    /* the entry must be readable through the default API ... */
+    int32_t value = 0;
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READONLY, &handle));
+    TEST_ESP_OK(nvs_get_i32(handle, "val", &value));
+    TEST_ASSERT_EQUAL_INT32(200, value);
+    nvs_close(handle);
+
+    /* ... and through the API taking the configured label explicitly */
+    value = 0;
+    TEST_ESP_OK(nvs_open_from_partition(NVS_CUSTOM_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READONLY, &handle));
+    TEST_ESP_OK(nvs_get_i32(handle, "val", &value));
+    TEST_ASSERT_EQUAL_INT32(200, value);
+    nvs_close(handle);
+
+    TEST_ESP_OK(nvs_flash_deinit());
+}
+
+TEST_CASE("default and explicitly specified NVS partitions are isolated", "[nvs_custom_default]")
+{
+    TEST_IGNORE_WITHOUT_CUSTOM_DEFAULT_PARTITION();
+    nvs_reset_custom_default_partitions();
+
+    TEST_ESP_OK(nvs_flash_init_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+    TEST_ESP_OK(nvs_flash_init());
+
+    nvs_handle_t handle;
+
+    /* the explicit API writes 100 into "nvs" */
+    TEST_ESP_OK(nvs_open_from_partition(NVS_LEGACY_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    TEST_ESP_OK(nvs_set_i32(handle, "val", 100));
+    TEST_ESP_OK(nvs_commit(handle));
+    nvs_close(handle);
+
+    /* the default API writes 200 into nvs_custom */
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    TEST_ESP_OK(nvs_set_i32(handle, "val", 200));
+    TEST_ESP_OK(nvs_commit(handle));
+    nvs_close(handle);
+
+    int32_t value = 0;
+    TEST_ESP_OK(nvs_open_from_partition(NVS_LEGACY_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READONLY, &handle));
+    TEST_ESP_OK(nvs_get_i32(handle, "val", &value));
+    TEST_ASSERT_EQUAL_INT32(100, value);
+    nvs_close(handle);
+
+    value = 0;
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READONLY, &handle));
+    TEST_ESP_OK(nvs_get_i32(handle, "val", &value));
+    TEST_ASSERT_EQUAL_INT32(200, value);
+    nvs_close(handle);
+
+    /* nvs_flash_erase() must erase the default partition only */
+    TEST_ESP_OK(nvs_flash_erase());
+    TEST_ESP_OK(nvs_flash_init());
+
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    value = 0;
+    TEST_ESP_ERR(ESP_ERR_NVS_NOT_FOUND, nvs_get_i32(handle, "val", &value));
+    nvs_close(handle);
+
+    value = 0;
+    TEST_ESP_OK(nvs_open_from_partition(NVS_LEGACY_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READONLY, &handle));
+    TEST_ESP_OK(nvs_get_i32(handle, "val", &value));
+    TEST_ASSERT_EQUAL_INT32(100, value);
+    nvs_close(handle);
+
+    TEST_ESP_OK(nvs_flash_deinit_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+    TEST_ESP_OK(nvs_flash_deinit());
+}
+
+TEST_CASE("nvs_flash_deinit() deinitializes only the default partition", "[nvs_custom_default]")
+{
+    TEST_IGNORE_WITHOUT_CUSTOM_DEFAULT_PARTITION();
+    nvs_reset_custom_default_partitions();
+
+    TEST_ESP_OK(nvs_flash_init_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+    TEST_ESP_OK(nvs_flash_init());
+
+    TEST_ESP_OK(nvs_flash_deinit());
+
+    nvs_handle_t handle;
+    /* the default partition is not initialized any more */
+    TEST_ASSERT_NOT_EQUAL(ESP_OK, nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+
+    /* the explicitly initialized partition is still usable */
+    TEST_ESP_OK(nvs_open_from_partition(NVS_LEGACY_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    nvs_close(handle);
+
+    TEST_ESP_OK(nvs_flash_deinit_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+}
+
+TEST_CASE("nvs_get_stats(NULL) reports the configured default partition", "[nvs_custom_default]")
+{
+    TEST_IGNORE_WITHOUT_CUSTOM_DEFAULT_PARTITION();
+    nvs_reset_custom_default_partitions();
+
+    TEST_ESP_OK(nvs_flash_init_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+    TEST_ESP_OK(nvs_flash_init());
+
+    nvs_handle_t handle;
+    TEST_ESP_OK(nvs_open_from_partition(NVS_LEGACY_DEFAULT_PART_NAME, NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    TEST_ESP_OK(nvs_set_i32(handle, "val", 100));
+    TEST_ESP_OK(nvs_commit(handle));
+    nvs_close(handle);
+
+    nvs_stats_t default_stats = {0};
+    nvs_stats_t legacy_stats = {0};
+    TEST_ESP_OK(nvs_get_stats(NULL, &default_stats));
+    TEST_ESP_OK(nvs_get_stats(NVS_LEGACY_DEFAULT_PART_NAME, &legacy_stats));
+
+    /* the entry was written to "nvs", the default partition must still be empty */
+    TEST_ASSERT_EQUAL_UINT32(0, default_stats.namespace_count);
+    TEST_ASSERT_EQUAL_UINT32(0, default_stats.used_entries);
+    TEST_ASSERT_EQUAL_UINT32(1, legacy_stats.namespace_count);
+
+    TEST_ESP_OK(nvs_open(NVS_CUSTOM_DEFAULT_NS, NVS_READWRITE, &handle));
+    TEST_ESP_OK(nvs_set_i32(handle, "val", 200));
+    TEST_ESP_OK(nvs_commit(handle));
+    nvs_close(handle);
+
+    TEST_ESP_OK(nvs_get_stats(NULL, &default_stats));
+    TEST_ASSERT_EQUAL_UINT32(1, default_stats.namespace_count);
+    TEST_ASSERT_TRUE(default_stats.used_entries >= 2); /* namespace entry + key-value pair */
+
+    TEST_ESP_OK(nvs_flash_deinit_partition(NVS_LEGACY_DEFAULT_PART_NAME));
+    TEST_ESP_OK(nvs_flash_deinit());
+}

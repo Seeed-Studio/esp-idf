@@ -174,6 +174,7 @@ See enum :cpp:type:`esp_partition_subtype_t` for the full list of subtypes defin
             - NVS is used to store Wi-Fi data if the :doc:`esp_wifi_set_storage(WIFI_STORAGE_FLASH) <../api-reference/network/esp_wifi>` initialization function is used.
 
         - The NVS API can also be used for other application data.
+        - The NVS APIs that operate on the default NVS partition use the partition labelled ``nvs``; the label can be changed with the :menuitem:`CONFIG_NVS_DEFAULT_PART_NAME` option, in which case the partition table must contain an NVS partition with the configured label.
         - It is strongly recommended that you include an NVS partition of at least 0x3000 bytes in your project.
         - If using NVS API to store a lot of data, increase the NVS partition size from the default 0x6000 bytes.
         - When NVS is used to store factory settings, it is recommended to keep these settings in a separate read-only NVS partition. The minimal size of a read-only NVS partition is 0x1000 bytes. See :ref:`read-only-nvs` for more details. ESP-IDF provides :doc:`NVS Partition Generator Utility </api-reference/storage/nvs_partition_gen>` to generate NVS partitions with factory settings and to flash them along with the application.

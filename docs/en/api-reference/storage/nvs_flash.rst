@@ -13,11 +13,15 @@ Initialization
 
 NVS uses partitions from the partition table with ``data`` type and ``nvs`` subtype. The library can be initialized using:
 
-- :cpp:func:`nvs_flash_init` initializes the default NVS partition with label ``nvs``.
+- :cpp:func:`nvs_flash_init` initializes the default NVS partition, whose label is configured by :menuitem:`CONFIG_NVS_DEFAULT_PART_NAME` (default ``nvs``).
 - :cpp:func:`nvs_flash_init_partition` initializes a specific NVS partition by its label.
 - :cpp:func:`nvs_flash_init_partition_ptr` initializes NVS from an ``esp_partition_t`` pointer.
 
 Once initialized, applications access NVS namespaces using :cpp:func:`nvs_open` (for the default partition) or :cpp:func:`nvs_open_from_partition` (for a specific partition by label).
+
+.. note::
+
+    The label of the default NVS partition is configured by the :menuitem:`CONFIG_NVS_DEFAULT_PART_NAME` option and defaults to ``nvs``. If a different label is configured, the partition table must contain a partition of type ``data`` and subtype ``nvs`` with that label, otherwise the APIs operating on the default NVS partition fail with ``ESP_ERR_NOT_FOUND``. APIs that explicitly specify a partition label, such as :cpp:func:`nvs_flash_init_partition` and :cpp:func:`nvs_open_from_partition`, are unaffected.
 
 .. note::
 

@@ -50,3 +50,10 @@ def test_nvs_flash_encr_flash_enc(dut: IdfDut) -> None:
 @idf_parametrize('target', ['esp32'], indirect=['target'])
 def test_nvs_flash_ram(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='nvs_ram')
+
+
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['custom_default_partition'], indirect=True)
+@idf_parametrize('target', ['esp32', 'esp32c3'], indirect=['target'])
+def test_nvs_flash_custom_default_partition(dut: IdfDut) -> None:
+    dut.run_all_single_board_cases(group='nvs_custom_default')

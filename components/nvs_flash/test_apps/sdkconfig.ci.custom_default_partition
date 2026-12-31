@@ -1,0 +1,6 @@
+# Default NVS partition label different from "nvs"
+CONFIG_NVS_DEFAULT_PART_NAME="nvs_custom"
+
+# Partition table providing both the "nvs" and the "nvs_custom" NVS partitions
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_custom_nvs.csv"

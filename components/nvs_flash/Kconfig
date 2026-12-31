@@ -1,5 +1,16 @@
 menu "NVS"
 
+    config NVS_DEFAULT_PART_NAME
+        string "Default NVS partition name"
+        default "nvs"
+        help
+            Label of the partition used by NVS APIs that operate on the default NVS partition.
+
+            The label must match a partition of type data and subtype nvs in the partition table
+            and must not exceed 16 characters.
+
+            APIs that explicitly specify a partition label are unaffected.
+
     config NVS_ENCRYPTION
         bool "Enable NVS encryption"
         depends on SECURE_FLASH_ENC_ENABLED || SOC_HMAC_SUPPORTED

@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include "esp_attr.h"
 #include "esp_err.h"
+#include "sdkconfig.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,7 +55,7 @@ typedef nvs_handle_t nvs_handle IDF_DEPRECATED("Replace with nvs_handle_t");
 
 #define ESP_ERR_NVS_CONTENT_DIFFERS         (ESP_ERR_NVS_BASE + 0x18)  /*!< Internal error; never returned by nvs API functions.  NVS key is different in comparison */
 
-#define NVS_DEFAULT_PART_NAME               "nvs"   /*!< Default partition name of the NVS partition in the partition table */
+#define NVS_DEFAULT_PART_NAME               CONFIG_NVS_DEFAULT_PART_NAME   /*!< Default partition name of the NVS partition in the partition table */
 
 #define NVS_PART_NAME_MAX_SIZE              16   /*!< maximum length of partition name (excluding null terminator) */
 #define NVS_KEY_NAME_MAX_SIZE               16   /*!< Maximum length of NVS key name (including null terminator) */
@@ -135,8 +136,8 @@ typedef struct nvs_opaque_iterator_t *nvs_iterator_t;
  * Multiple internal ESP-IDF and third party application modules can store
  * their key-value pairs in the NVS module. In order to reduce possible
  * conflicts on key names, each module can use its own namespace.
- * The default NVS partition is the one that is labelled "nvs" in the partition
- * table.
+ * The default NVS partition is the one that is labelled NVS_DEFAULT_PART_NAME
+ * in the partition table.
  *
  * @param[in]  namespace_name   Namespace name. Maximum length is (NVS_KEY_NAME_MAX_SIZE-1) characters. Shouldn't be empty.
  * @param[in]  open_mode        NVS_READONLY opens a read only handle
@@ -153,7 +154,7 @@ typedef struct nvs_opaque_iterator_t *nvs_iterator_t;
  *             - ESP_FAIL if there is an internal error; most likely due to corrupted
  *               NVS partition (only if NVS assertion checks are disabled)
  *             - ESP_ERR_NVS_NOT_INITIALIZED if the storage driver is not initialized
- *             - ESP_ERR_NVS_PART_NOT_FOUND if the partition with label "nvs" is not found
+ *             - ESP_ERR_NVS_PART_NOT_FOUND if the partition with the label of the default NVS partition is not found
  *             - ESP_ERR_NVS_NOT_FOUND if namespace doesn't exist yet and
  *               mode is NVS_READONLY
  *             - ESP_ERR_NVS_KEY_TOO_LONG if the namespace name is longer than (NVS_KEY_NAME_MAX_SIZE-1) characters
@@ -694,7 +695,7 @@ typedef struct {
  * \endcode
  *
  * @param[in]   part_name   Partition name NVS in the partition table.
- *                          If pass a NULL than will use NVS_DEFAULT_PART_NAME ("nvs").
+ *                          If NULL is passed, the default NVS partition (NVS_DEFAULT_PART_NAME) is used.
  *
  * @param[out]  nvs_stats   Returns filled structure nvs_states_t.
  *                          It provides info about used memory the partition.

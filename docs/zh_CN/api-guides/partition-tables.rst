@@ -174,6 +174,7 @@ SubType 字段长度为 8 bit，内容与具体分区 Type 有关。目前，ESP
             -  用于存储 Wi-Fi 数据（如果使用了 :doc:`esp_wifi_set_storage(WIFI_STORAGE_FLASH) <../api-reference/network/esp_wifi>` 初始化函数）。
 
         -  NVS API 还可以用于其他应用程序数据。
+        -  操作默认 NVS 分区的 NVS API 使用标签为 ``nvs`` 的分区；该标签可通过 :menuitem:`CONFIG_NVS_DEFAULT_PART_NAME` 选项修改，修改后分区表中必须存在一个标签与配置一致的 NVS 分区。
         -  强烈建议为 NVS 分区分配至少 0x3000 字节空间。
         -  如果使用 NVS API 存储大量数据，请增加 NVS 分区的大小（默认是 0x6000 字节）。
         - 当 NVS 用于存储出厂设置时，建议将这些设置保存在单独的只读 NVS 分区中。只读 NVS 分区最小为 0x1000 字节。有关更多详情，请参阅 :ref:`read-only-nvs` 了解详情。ESP-IDF 提供了 :doc:`NVS 分区生成工具 </api-reference/storage/nvs_partition_gen>`，能够生成包含出厂设置的 NVS 分区，并与应用程序一起烧录。
